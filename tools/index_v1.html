@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Would you have merged it?</title>
+<meta name="claude:search" content="A short browser game for programmers. You see five real code changes from software history, printed on old striped computer paper, and stamp each one approved or rejected. Then you find out what it really did. A code review quiz with a score to share.">
+<meta name="description" content="Five real code changes. Some were disasters, some were fine. Approve or reject, then find out what happened.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,500..800&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<style>
+/* A blue desk, striped computer paper, two rubber stamps. Same in both themes. */
+:root{color-scheme:light;--desk:#2340c4;--deep:#172c92;--paper:#fff;--bar:#e3f0e6;--ink:#14161f;--yes:#08753a;--no:#c4122f;--wood:#b8733a;--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:var(--desk);color:#fff;font:17px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
+h1,h2,h3,p{margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 24px;max-width:940px;margin:auto;padding:18px 16px 14px}
+h1{font-size:clamp(22px,4vw,30px);font-weight:800;font-stretch:88%;line-height:1.1}
+.dots{display:flex;gap:7px;list-style:none;margin:0;padding:0}
+.dots li{width:26px;height:26px;border:2px solid #fff;display:grid;place-items:center;font-size:14px;font-weight:700;line-height:1}
+.dots .now{background:#fff;color:var(--desk)}
+.dots .good{background:var(--yes)}.dots .bad{background:var(--no)}
+.snd{background:none;border:0;text-decoration:underline;text-underline-offset:3px;min-height:44px;font-size:15px}
+</style>
+<header class="top"><h1>Would you have merged it?</h1><ol class="dots" id="dots" aria-label="Progress"></ol></header>
+<style>
+main{max-width:940px;margin:auto;padding:0 16px 48px}
+.paper{position:relative;background:var(--paper);color:var(--ink);padding:22px 46px 18px;box-shadow:0 14px 0 -6px var(--deep)}
+.paper::before,.paper::after{content:"";position:absolute;top:0;bottom:0;width:26px;background:radial-gradient(circle at 13px 14px,var(--desk) 5.5px,transparent 6.2px) 0 0/26px 28px}
+.paper::before{left:0;border-right:1px dashed #b9c4bd}.paper::after{right:0;border-left:1px dashed #b9c4bd}
+.meta{font-size:15px;font-weight:600;color:#4b5160}
+h2{font-size:clamp(23px,4.4vw,33px);font-weight:800;font-stretch:90%;line-height:1.12;margin:2px 0 8px;text-wrap:balance}
+.why{max-width:62ch;margin-bottom:16px}
+.code{margin:0 -19px;overflow-x:auto;font:14.5px/28px var(--mono)}
+.rows{min-width:100%;width:max-content;background:repeating-linear-gradient(var(--bar) 0 28px,var(--paper) 28px 56px)}
+.ln{display:flex;width:100%;height:28px;border:0;background:none;padding:0 18px 0 12px;text-align:left;white-space:pre}
+.ln i{font-style:normal;width:20px;flex:none;font-weight:600}
+.ln.add i{color:var(--yes)}.ln.del i,.ln.del{color:#8b1022}
+.play .ln:hover{background:#ffe9a3}
+.ln.pick{background:#ffd23f!important;color:var(--ink)}
+.ln.guilty{background:var(--no)!important;color:#fff;font-weight:600}.ln.guilty i{color:#fff}
+.hint{font-size:15px;color:#4b5160;margin-top:12px;min-height:23px}
+.mark{position:absolute;z-index:2;left:50%;top:52%;font-size:clamp(38px,10vw,84px);font-weight:800;font-stretch:78%;line-height:1;padding:.1em .22em .13em;border:.09em solid;pointer-events:none;mix-blend-mode:multiply;transform:translate(-50%,-50%) rotate(-9deg);opacity:.9;animation:slam .2s cubic-bezier(.5,0,.9,.6) both}
+.mark.yes{color:var(--yes)}.mark.no{color:var(--no);transform:translate(-50%,-50%) rotate(7deg);animation-name:slam2}
+.told .mark{opacity:.2;transition:opacity .4s}
+@keyframes slam{from{transform:translate(-50%,-50%) rotate(-14deg) scale(2.3);opacity:0}}
+@keyframes slam2{from{transform:translate(-50%,-50%) rotate(12deg) scale(2.3);opacity:0}}
+</style>
+<main id="game" aria-live="polite"></main>
+<style>
+.stamps{position:sticky;bottom:0;z-index:3;display:flex;justify-content:center;gap:clamp(18px,7vw,70px);padding:26px 0 14px;background:linear-gradient(transparent,var(--desk) 34%)}
+.stamp{position:relative;width:min(42vw,210px);height:104px;background:none;border:0;padding:0}
+.stamp span{position:absolute;left:0;right:0;bottom:0;height:56px;display:grid;place-items:center;background:var(--c);border-bottom:7px solid rgba(0,0,0,.32);font-weight:800;font-size:22px;font-stretch:88%;color:#fff}
+.stamp::before{content:"";position:absolute;left:50%;top:0;width:44px;height:34px;transform:translateX(-50%);border-radius:22px 22px 12px 12px;background:linear-gradient(90deg,#d7935a,var(--wood) 45%,#84491d)}
+.stamp::after{content:"";position:absolute;left:50%;top:30px;width:26px;height:20px;transform:translateX(-50%);background:linear-gradient(90deg,var(--wood),#84491d)}
+.stamp:hover{transform:translateY(-4px)}.stamp:active{transform:translateY(5px)}
+.yes{--c:var(--yes)}.no{--c:var(--no)}
+.tell{margin-top:26px;scroll-margin-top:14px}
+.tell h3{font-size:clamp(27px,5.6vw,44px);font-weight:800;font-stretch:88%;line-height:1.06;text-wrap:balance;margin-bottom:6px}
+.you{font-size:18px;font-weight:600;color:#ffd23f;margin-bottom:14px}
+.gl{background:var(--no);font:600 14.5px/1.5 var(--mono);padding:9px 14px;margin:0 0 16px;overflow-x:auto;white-space:pre;max-width:720px}
+.tell p{max-width:64ch}.tell p+p{margin-top:12px}
+.tell a{color:#fff;text-underline-offset:3px}
+.next{margin-top:22px;min-height:52px;padding:0 26px;background:#ffd23f;color:var(--ink);border:0;font-weight:800;font-size:19px}
+.next:hover{background:#ffe07a}
+.plain{background:none;color:#fff;box-shadow:inset 0 0 0 2px #fff;margin-left:10px}.plain:hover{background:var(--deep)}
+.score{font-size:clamp(96px,26vw,190px);font-weight:800;font-stretch:80%;line-height:.86;margin:20px 0 12px;letter-spacing:-.03em}
+.list{list-style:none;margin:22px 0 0;padding:0;border-top:2px solid #fff;max-width:720px}
+.list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,.4)}
+.list b{white-space:nowrap}
+footer{max-width:940px;margin:auto;padding:0 16px 36px;font-size:15px}
+footer p{max-width:66ch}
+@media(max-width:600px){.paper{padding:16px 32px 14px}.paper::before,.paper::after{width:20px;background-size:20px 28px;background-image:radial-gradient(circle at 10px 14px,var(--desk) 4.5px,transparent 5.2px)}.code{margin:0 -11px;font-size:13px}.gl{margin:0 -16px 16px;padding-inline:16px;font-size:13px}.ln{padding-left:7px}.ln i{width:15px}.stamp{height:92px}.stamp span{height:48px}.plain{margin-left:0}.next{width:100%}}
+</style>
+<footer><p>Real code, or close to it. We changed a few names so you can't guess, and we wrote the titles and descriptions, because most of these were never pull requests. <button class="snd" id="snd">Turn sound off</button></p></footer>
+<script>
+{
+// kind: 'bad' = it caused real damage, 'fine' = it worked. Lines: [sign, text, tag]; tag 'x' marks the guilty line.
+const ROUNDS=[
+{kind:'bad',when:'A games app for Linux, 2010s',title:'Add a reset option to the start script',
+ why:'If the install is broken, delete the app\'s own folder and start fresh. The script finds its folder from where it was started.',
+ code:[[' ','#!/bin/bash'],['+','# work out where this script lives'],['+','APPROOT="$(cd "${0%/*}" && echo $PWD)"','x2'],['+',''],['+','reset_app() {'],['+','    # Scary!'],['+','    rm -rf "$APPROOT/"*','x'],['+','}']],
+ head:'It deleted everything the user owned.',
+ told:['This is Steam for Linux. If the folder had been moved, the first line failed and APPROOT was empty. So the script ran <code>rm -rf "/"*</code>, starting from the top of the whole computer.','One player lost all his files, including the 3 TB drive he backed everything up to. Valve said a handful of users had reported it, and added checks.','The comment is real. Somebody wrote "Scary!" and kept going.'],
+ near:'You picked the line that went wrong first. That counts.',src:['Slashdot, 2015','https://linux.slashdot.org/story/15/01/16/1429201/steam-for-linux-bug-wipes-out-all-of-a-users-files'],short:'Deleted everything the user owned'},
+{kind:'fine',when:'A 3D shooter, 1999',title:'Make 1 / sqrt(x) faster for lighting',
+ why:'We need this a huge number of times per second, and dividing is slow. The result is a tiny bit off, but nobody will see it.',
+ code:[['+','float inv_sqrt(float number) {'],['+','    long i;'],['+','    float x2, y;'],['+','    x2 = number * 0.5F;'],['+','    y  = number;'],['+','    i  = *(long *)&y;   // evil floating point bit level hacking'],['+','    i  = 0x5f3759df - (i >> 1);   // what the fuck?'],['+','    y  = *(float *)&i;'],['+','    y  = y * (1.5F - (x2 * y * y));   // 1st iteration'],['+','    return y;'],['+','}']],
+ head:'It was brilliant.',
+ told:['This is from Quake III Arena, and both comments are real. It treats the number\'s raw bits as an integer, subtracts from a magic constant and gets a very good first guess. One correction later, it\'s never more than 0.18% off.','The code became famous when the game\'s source was released in 2005. For a while nobody was even sure who had written it.','Reject it today, though. Modern chips do this in hardware, and on many computers <code>long</code> is now twice as big, which breaks it.'],
+ src:['Wikipedia: Fast inverse square root','https://en.wikipedia.org/wiki/Fast_inverse_square_root'],short:'Famous, and it worked'},
+{kind:'bad',when:'A security library in a Linux system, 2006',title:'Fix warnings from the memory checker',
+ why:'The checker complains that these two lines use memory nobody has filled in. I asked on the library\'s mailing list, and was told they\'re in favour of removing them if it helps.',
+ code:[[' ','static void rand_add(const void *buf, int num, double add)'],[' ','    ...'],[' ','        MD_Update(&m, local_md, MD_DIGEST_LENGTH);'],['-','        MD_Update(&m, buf, j);','x'],[' ','        MD_Final(&m, local_md);'],[' ',''],[' ','static int rand_bytes(unsigned char *buf, int num)'],[' ','    ...'],['-','        MD_Update(&m, buf, j);   /* purify complains */','x3'],[' ','        MD_Final(&m, local_md);']],
+ head:'Secret keys became guessable for almost two years.',
+ told:['This is Debian\'s copy of OpenSSL. The first line was how randomness got in at all. Without it, the only thing still changing was the process number, so there were just 32,767 possible keys of each type. You could try them all.','It reached Ubuntu too. In May 2008 people were told to throw away their keys and make new ones.','The second line really was harmless. They look identical, and the person did ask first.'],
+ near:'So close. That one was harmless. Its twin, a few lines up, was the disaster.',src:['Russ Cox: Lessons from the Debian/OpenSSL fiasco','https://research.swtch.com/openssl'],short:'Made secret keys guessable'},
+{kind:'fine',when:'A film studio, 1983',title:'Copy data to the display faster',
+ why:'The animation runs about 50% too slowly, and this loop is why. "to" is a hardware register, so it never moves. "count" is always above zero.',
+ code:[[' ','send(to, from, count)'],[' ','register short *to, *from;'],[' ','register count;'],[' ','{'],['-','    do *to = *from++; while (--count > 0);'],['+','    register n = (count + 7) / 8;'],['+','    switch (count % 8) {'],['+','    case 0: do { *to = *from++;'],['+','    case 7:      *to = *from++;'],['+','    case 6:      *to = *from++;'],['+','    case 5:      *to = *from++;'],['+','    case 4:      *to = *from++;'],['+','    case 3:      *to = *from++;'],['+','    case 2:      *to = *from++;'],['+','    case 1:      *to = *from++;'],['+','            } while (--n > 0);'],['+','    }'],[' ','}']],
+ head:'It\'s legal, it\'s correct, and it has a name.',
+ told:['This is Duff\'s device, written by Tom Duff at Lucasfilm. The <code>switch</code> jumps into the middle of the loop to deal with the leftovers, then the loop copies eight at a time.','The people who wrote the C standard looked at it and decided it was allowed. Duff said he felt "a combination of pride and revulsion".','Today your compiler does this for you, so please don\'t.'],
+ src:['Tom Duff\'s own message','https://quut.com/c/duffs-device.html'],short:'Horrible, legal and correct'},
+{kind:'bad',when:'A music player, 2000s',title:'Work out the year from the day count',
+ why:'The clock chip counts days since 1 January 1980. This turns the count into a year, and it handles leap years.',
+ code:[['+','year = 1980;'],['+',''],['+','while (days > 365) {','x2'],['+','    if (IsLeapYear(year)) {'],['+','        if (days > 366) {','x'],['+','            days -= 366;'],['+','            year += 1;'],['+','        }'],['+','    } else {'],['+','        days -= 365;'],['+','        year += 1;'],['+','    }'],['+','}']],
+ head:'Every 30 GB Zune froze on the same day.',
+ told:['31 December 2008 was day 366 of a leap year. That\'s more than 365, so the loop keeps going. It isn\'t more than 366, so nothing is subtracted. The loop never ends.','The cure was to let the battery run out and wait for January.','The code came with a part from another company, Freescale. Toshiba\'s Gigabeat S used it too, and froze the same day.'],
+ near:'You found the loop that never ends. That counts.',src:['Princeton: Debugging the Zune blackout','https://blog.citp.princeton.edu/2009/01/12/debugging-zune-blackout/'],short:'Froze every 30 GB Zune for a day'}
+];
+const $=i=>document.getElementById(i),game=$('game');
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let at=0,res=[],pick=-1,since=0,busy=false,sound=true,ac;
+const dots=()=>{$('dots').innerHTML=ROUNDS.map((_,i)=>{const r=res[i];return `<li class="${r?(r.ok?'good':'bad'):i===at?'now':''}" aria-label="Change ${i+1}${r?(r.ok?', right':', wrong'):''}">${r?(r.ok?'✓':'✕'):i+1}</li>`}).join('')};
+function thud(){if(!sound)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();const t=ac.currentTime+.12,o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(42,t+.13);g.gain.setValueAtTime(.0001,ac.currentTime);g.gain.setValueAtTime(.55,t);g.gain.exponentialRampToValueAtTime(.001,t+.24);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.26);
+ const n=ac.createBufferSource(),b=ac.createBuffer(1,ac.sampleRate*.06,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length)**3;const h=ac.createGain();h.gain.value=.22;n.buffer=b;n.connect(h).connect(ac.destination);n.start(t)}catch{}}
+const sheet=(r,play)=>`<section class="paper ${play?'play':''}" id="paper"><p class="meta">${r.when}</p><h2>${r.title}</h2><p class="why">${esc(r.why)}</p><div class="code" tabindex="-1"><div class="rows">${r.code.map(([s,t],i)=>`<button class="ln ${s==='+'?'add':s==='-'?'del':''}" data-i="${i}"><i>${s}</i>${esc(t)}</button>`).join('')}</div></div><p class="hint" id="hint">See a problem? Tap that line first, then reject.</p></section>`;
+function show(){
+ const r=ROUNDS[at];pick=-1;busy=false;since=Date.now();dots();
+ game.innerHTML=(at?'':'<p class="why" id="how" style="margin-bottom:14px">Five real code changes. Some were disasters. Some only looked like one.</p>')+sheet(r,true)+`<div class="stamps" id="stamps"><button class="stamp yes" id="yes"><span>Approve</span></button><button class="stamp no" id="no"><span>Reject</span></button></div>`;
+ $('paper').onclick=e=>{const b=e.target.closest('.ln');if(!b||busy)return;const i=+b.dataset.i;pick=pick===i?-1:i;document.querySelectorAll('.ln').forEach((x,k)=>x.classList.toggle('pick',k===pick));$('hint').textContent=pick<0?'See a problem? Tap that line first, then reject.':'That line? Reject it, or tap it again to take it back.'};
+ $('yes').onclick=()=>stamp(true);$('no').onclick=()=>stamp(false);scrollTo(0,0);
+}
+function stamp(yes){
+ if(busy)return;busy=true;const r=ROUNDS[at],secs=Math.max(1,Math.round((Date.now()-since)/1000));
+ const ok=yes===(r.kind==='fine'),tag=pick>=0?r.code[pick][2]:null;
+ const exact=!yes&&ok&&(tag==='x'||tag==='x2');
+ res[at]={ok,exact,yes};thud();
+ $('stamps').style.visibility='hidden';
+ $('paper').insertAdjacentHTML('beforeend',`<div class="mark ${yes?'yes':'no'}">${yes?'Approved':'Rejected'}</div>`);
+ $('paper').classList.remove('play');
+ let you;
+ if(yes&&ok)you='You approved it. Good call.';
+ else if(yes)you=`You approved it after ${secs} second${secs===1?'':'s'}. So did they.`;
+ else if(!ok)you='You rejected it. You\'d have thrown away a good one.';
+ else if(tag==='x')you='You rejected it, and you found the exact line.';
+ else if(tag)you=r.near;
+ else you=pick<0?'You rejected it on a feeling. The feeling was right.':'You rejected it. Right call, wrong line.';
+ if(tag==='x3'&&!yes)you=r.near;
+ setTimeout(()=>{
+  $('paper').classList.add('told');dots();$('hint').textContent=r.kind==='bad'?'The line that broke it is in red.':'Nothing here was broken.';
+  document.querySelectorAll('.ln').forEach((x,k)=>{x.classList.remove('pick');if(r.code[k][2]==='x')x.classList.add('guilty')});
+  $('stamps').outerHTML=`<section class="tell" id="tell" tabindex="-1"><h3>${r.head}</h3><p class="you">${you}</p>${r.kind==='bad'?`<div class="gl" tabindex="0" role="note" aria-label="The line that broke it">${r.code.filter(l=>l[2]==='x').map(l=>l[0]+' '+esc(l[1].trim())).join('')}</div>`:''}${r.told.map(p=>`<p>${p}</p>`).join('')}<p>Source: <a href="${r.src[1]}" target="_blank" rel="noopener">${esc(r.src[0])}</a></p><button class="next" id="next">${at<ROUNDS.length-1?'Next change':'See your score'}</button></section>`;
+  $('next').onclick=()=>{at++;at<ROUNDS.length?show():end()};
+  $('tell').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'});
+ },950);
+}
+const TITLES=['You approve things from your phone.','A human rubber stamp.','LGTM, mostly.','A decent reviewer.','The annoying one. Keep them.','Nobody wants you on their pull request.'];
+function end(){
+ dots();const n=res.filter(r=>r.ok).length,x=res.filter(r=>r.exact).length,bad=ROUNDS.filter((r,i)=>r.kind==='bad'&&res[i].yes).length;
+ const line=bad?`I'd have shipped ${bad} real disaster${bad>1?'s':''}.`:'I\'d have stopped every disaster.';
+ const text=`Would you have merged it? ${n}/5\n${res.map(r=>r.exact?'🎯':r.ok?'✅':r.yes?'💥':'🗑️').join('')}\n${line}`;
+ game.innerHTML=`<section class="tell" style="margin-top:0"><p class="score">${n}/5</p><h3>${TITLES[n]}</h3><p class="you">${line.replace('I\'d','You\'d')}${x?` You found the exact line ${x} time${x>1?'s':''}.`:''}</p><button class="next" id="copy">Copy my result</button><button class="next plain" id="again">Play again</button><ul class="list">${ROUNDS.map((r,i)=>`<li><span>${r.short}</span><b>${res[i].yes?'You approved':'You rejected'} ${res[i].ok?'✓':'✕'}</b></li>`).join('')}</ul></section>`;
+ $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(text);$('copy').textContent='Copied'}catch{$('copy').outerHTML=`<pre style="white-space:pre-wrap">${text}</pre>`}};
+ $('again').onclick=()=>{at=0;res=[];show()};scrollTo(0,0);
+}
+$('snd').onclick=()=>{sound=!sound;$('snd').textContent=sound?'Turn sound off':'Turn sound on'};
+addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key.toLowerCase();if(k==='a')$('yes')?.click();if(k==='r')$('no')?.click();if(k==='n')$('next')?.click()});
+const start=d=>{if(d?.res?.length){res=d.res;at=Math.min(d.at??0,ROUNDS.length)}at<ROUNDS.length?show():end()};
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({at:res[at]?at+1:at,res}));hot?.ready?hot.ready(start):start(hot?.data);
+}
+</script>
+</body>
+</html>
