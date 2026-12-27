@@ -450,10 +450,10 @@ T=os.path.dirname(os.path.abspath(__file__))
 for f in('more1.py','more2.py'):exec(open(os.path.join(T,f)).read())
 # The newer sets are plain text files, see tools/sets/README.md
 RAN=' We ran them, except where the answer says it comes from the documentation.'
-INTRO={'fresh':'Real code from real projects, a little shortened. Every hole here was made public in the last few weeks, and every one has a fix. If you use one of these, update it.'}
+INTRO={'fresh':'Real code from real projects, a little shortened. Every hole here was made public recently, and every one has a fix. If you use one of these, update it.'}
 def esc(t):return re.sub(r'&(?!\w+;)','&amp;',t)
 def readset(path):
-    rounds=[];name=None;cur=None
+    rounds=[];name=None;cur=None;up=None
     def close():
         if not cur:return
         kind,when,title=[x.strip() for x in cur['top'].split(' | ')]
@@ -463,17 +463,20 @@ def readset(path):
         assert told and cur['head'] and cur['short'],title
         rounds.append(q(kind,esc(when),esc(title),cur['why'],'\n'.join(cur['code']),esc(cur['head']),told,[src[0].strip(),src[1].strip()],esc(cur['short'])))
     for l in open(path).read().split('\n'):
-        m=re.match(r'(name|why|head|src|cve|short):\s?(.*)$',l)
+        m=re.match(r'(name|updated|why|head|src|cve|short):\s?(.*)$',l)
         if l.startswith('== '):close();cur=dict(top=l[3:],code=[],told=[],why='',head='',short='')
-        elif m and cur is None:name=m[2]
+        elif m and cur is None:
+            if m[1]=='name':name=m[2]
+            else:up=m[2]
         elif m:cur[m[1]]=m[2].strip()
         elif cur is None or not l:continue
         elif cur['head']:
             assert l.startswith('- '),(path,l);cur['told'].append(l[2:])
         else:cur['code'].append(l)
-    close();return name,rounds
+    close();return name,rounds,up
 for f in ('fresh','ts','go','php','ruby','c','cpp','sql','shell'):
-    n,r=readset(os.path.join(T,'sets',f+'.txt'));S[f]=dict(id=f,name=n,intro=INTRO.get(f,EX+RAN),rounds=r)
+    n,r,up=readset(os.path.join(T,'sets',f+'.txt'));S[f]=dict(id=f,name=n,**({'updated':up} if up else {}),intro=INTRO.get(f,EX+RAN),rounds=r)
+assert S['fresh']['updated'] and len({r['title'][:45] for r in S['fresh']['rounds']})==len(S['fresh']['rounds']),'Titles must differ, ids are made from them'
 for v in S.values():
     for r in v['rounds']:
         if not r['why']:r['why']='No description was given.'
@@ -499,3 +502,4 @@ print({k:len(v['rounds']) for k,v in S.items()})
 open('/tmp/urls.txt','w').write('\n'.join(sorted({r['src'][1].split('#')[0] for v in S.values() for r in v['rounds']})))
 
 open('db/questions.sql','w').write('insert into questions(id) values\n'+',\n'.join("('%s')"%r['id'] for v in S.values() for r in v['rounds'])+'\non conflict do nothing;\n')
+p='README.md';t=open(p).read();open(p,'w').write(re.sub(r'There are \d+ questions',f"There are {sum(len(v['rounds']) for v in S.values())} questions",t))

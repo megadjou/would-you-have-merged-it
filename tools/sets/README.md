@@ -25,6 +25,6 @@ short: Lost a cent
 cve: CVE-2026-12345 | 11 December 2026 | 1.2.3
 ```
 
-Number, day it was made public, and the version with the fix. Only add holes that are already fixed, and link the official notice. Show the mistake, not how to attack someone with it.
+Number, day it was made public, and the version with the fix. New ones go at the top of the file, and the `updated:` line gets today's date. Only add holes that are already fixed, and link the official notice. Show the mistake, not how to attack someone with it.
 
-New question ids are made from the title. Don't change a title after it's out, because answers are counted under the id. After adding some, run the new `db/questions.sql`.
+New question ids are made from the title. Don't change a title after it's out, because answers are counted under the id. After adding some, run `python3 tools/make_sets.py`, then `python3 tools/play_all.py`, then the new `db/questions.sql` on the database.

@@ -1,4 +1,5 @@
 name: Fresh security holes
+updated: 27 December 2026
 == bad | Fider, a feedback site. SQL | Look up the key from the sign-in email
 why: One server can host many companies, each with its own users.
  SELECT id, email, name, user_id

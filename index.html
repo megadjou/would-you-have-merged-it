@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Would you have merged it?</title>
 <meta name="claude:search" content="A short browser game for programmers. You see five code changes in the programming language you pick, printed on old striped computer paper, and stamp each one approved or rejected. Then you find out what it really did. A code review quiz with a score to share, for Java, Spring, Hibernate, JavaScript, TypeScript, Python, C#, Go, Rust, Kotlin, Swift, Flutter, PHP, Ruby, C, C++, SQL and Shell, plus recent security holes from real open source projects.">
-<meta name="description" content="Pick your language and review five code changes. Some are disasters, some only look like one. Now with real security holes from the last few weeks.">
+<meta name="description" content="Pick your language and review five code changes. Some are disasters, some only look like one. Now with fresh, real security holes.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,500..800&family=IBM+Plex+Mono:wght@400;600&display=swap">
 <style>
 /* A blue desk, striped computer paper, two rubber stamps. Same in both themes. */
@@ -129,15 +129,15 @@ function home(){
  if(location.hash)try{history.replaceState(null,'',location.pathname+location.search)}catch{}
  set=null;ROUNDS=[];res=[];at=0;$('dots').innerHTML='';$('about').textContent='The security holes and the famous ones really happened. The rest are examples of real traps. We ran the code, or checked the official documentation where it says so.';
  const n=(s,c)=>[c>5?c+' changes':'',best[s]!=null?`Best ${best[s]}/5`:c>5?'':'Not played yet'].filter(Boolean).join('. ');
- game.innerHTML=`<h2 class="lead">Pick your language.</h2><p>Five changes each. Some are disasters. Some only look like one.</p><ul class="pick"><li class="wide"><button class="hot" data-s="fresh">Fresh security holes<small>Real ones, made public in the last few weeks. Would you have caught them?</small><small>${n('fresh',ALL('fresh'))}. Updated ${UPDATED}</small></button></li>${SETS.filter(s=>s.id!=='fresh').map(s=>`<li><button data-s="${s.id}">${s.name}<small>${n(s.id,s.rounds.length)}</small></button></li>`).join('')}<li><button class="mix" data-s="mix">A bit of everything<small>${n('mix')}</small></button></li></ul><div id="account"></div>`;account();
+ game.innerHTML=`<h2 class="lead">Pick your language.</h2><p>Five changes each. Some are disasters. Some only look like one.</p><ul class="pick"><li class="wide"><button class="hot" data-s="fresh">Fresh security holes<small>Real ones, made public recently. Would you have caught them?</small><small>${n('fresh',ALL('fresh'))}. Updated ${SETS.find(s=>s.id==='fresh').updated}</small></button></li>${SETS.filter(s=>s.id!=='fresh').map(s=>`<li><button data-s="${s.id}">${s.name}<small>${n(s.id,s.rounds.length)}</small></button></li>`).join('')}<li><button class="mix" data-s="mix">A bit of everything<small>${n('mix')}</small></button></li></ul><div id="account"></div>`;account();
  game.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>open_(b.dataset.s));scrollTo(0,0);
 }
 // Five at random: always a mix of both kinds, and ones you haven't seen come first.
-const UPDATED='27 December 2026';
 const ALL=id=>SETS.find(s=>s.id===id)?.rounds.length||0;
 const seen=(()=>{try{return new Set(JSON.parse(localStorage.getItem('merged-seen')||'[]'))}catch{return new Set}})();
 function deal(all){
- const fresh=k=>{const a=shuffle(all.filter(r=>r.kind===k));return[...a.filter(r=>!seen.has(r.key)),...a.filter(r=>seen.has(r.key))]};
+ const fresh=k=>{const b=all.filter(r=>r.kind===k),a=/^fresh\//.test(all[0].key)&&all.every(r=>/^fresh\//.test(r.key))?[...shuffle(b.slice(0,6)),...shuffle(b.slice(6))]:shuffle(b); // the newest holes come first
+ return[...a.filter(r=>!seen.has(r.key)),...a.filter(r=>seen.has(r.key))]};
  const bad=fresh('bad'),fine=fresh('fine');let n=Math.random()<.5?2:3;
  if(bad.length<n)n=bad.length;if(fine.length<5-n)n=5-fine.length;
  const out=shuffle([...bad.slice(0,n),...fine.slice(0,5-n)]);

@@ -1,7 +1,8 @@
 add({
  "id": "fresh",
  "name": "Fresh security holes",
- "intro": "Real code from real projects, a little shortened. Every hole here was made public in the last few weeks, and every one has a fix. If you use one of these, update it.",
+ "updated": "27 December 2026",
+ "intro": "Real code from real projects, a little shortened. Every hole here was made public recently, and every one has a fix. If you use one of these, update it.",
  "rounds": [
   {
    "id": "fresh/look-up-the-key-from-the-sign-in-email",

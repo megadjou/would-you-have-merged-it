@@ -6,7 +6,7 @@ Some are disasters. Some only look like one.
 
 **Languages:** Java, Spring, Hibernate and JPA, JavaScript, Python, C#, Rust, Kotlin, Swift, Flutter, TypeScript, Go, PHP, Ruby, C, C++, SQL and Shell. Plus five famous ones that really happened.
 
-**Fresh security holes:** real ones from open source projects, made public in the last few weeks. Would you have caught them in review? They all have a fix. If you use one of these projects, update it.
+**Fresh security holes:** real ones from open source projects, made public recently. Would you have caught them in review? They all have a fix. New ones are added every week. If you use one of these projects, update it.
 
 ## Run it
 
