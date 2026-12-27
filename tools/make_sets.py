@@ -448,6 +448,32 @@ for r in S['java']['rounds']:
 import os
 T=os.path.dirname(os.path.abspath(__file__))
 for f in('more1.py','more2.py'):exec(open(os.path.join(T,f)).read())
+# The newer sets are plain text files, see tools/sets/README.md
+RAN=' We ran them, except where the answer says it comes from the documentation.'
+INTRO={'fresh':'Real code from real projects, a little shortened. Every hole here was made public in the last few weeks, and every one has a fix. If you use one of these, update it.'}
+def esc(t):return re.sub(r'&(?!\w+;)','&amp;',t)
+def readset(path):
+    rounds=[];name=None;cur=None
+    def close():
+        if not cur:return
+        kind,when,title=[x.strip() for x in cur['top'].split(' | ')]
+        src=cur['src'].rsplit(' | ',1);told=[esc(t) for t in cur['told']]
+        if 'cve' in cur:
+            c,d,f=[x.strip() for x in cur['cve'].split(' | ')];told.append(f'{c}. Made public on {d}. Fixed in {f}.')
+        assert told and cur['head'] and cur['short'],title
+        rounds.append(q(kind,esc(when),esc(title),cur['why'],'\n'.join(cur['code']),esc(cur['head']),told,[src[0].strip(),src[1].strip()],esc(cur['short'])))
+    for l in open(path).read().split('\n'):
+        m=re.match(r'(name|why|head|src|cve|short):\s?(.*)$',l)
+        if l.startswith('== '):close();cur=dict(top=l[3:],code=[],told=[],why='',head='',short='')
+        elif m and cur is None:name=m[2]
+        elif m:cur[m[1]]=m[2].strip()
+        elif cur is None or not l:continue
+        elif cur['head']:
+            assert l.startswith('- '),(path,l);cur['told'].append(l[2:])
+        else:cur['code'].append(l)
+    close();return name,rounds
+for f in ('fresh','ts','go','php','ruby','c','cpp','sql','shell'):
+    n,r=readset(os.path.join(T,'sets',f+'.txt'));S[f]=dict(id=f,name=n,intro=INTRO.get(f,EX+RAN),rounds=r)
 for v in S.values():
     for r in v['rounds']:
         if not r['why']:r['why']='No description was given.'
@@ -456,7 +482,9 @@ h=open('tools/index_v1.html').read();i=h.index('const ROUNDS=');j=h.index('];\nc
 open('/tmp/classics.js','w').write('module.exports='+cl)
 import subprocess
 C=json.loads(subprocess.check_output(['node','-e',"console.log(JSON.stringify(require('/tmp/classics.js')))"]))
+ORDER=['fresh','classics','java','spring','jpa','js','ts','python','csharp','go','rust','kotlin','swift','flutter','php','ruby','c','cpp','sql','shell']
 S={'classics':dict(id='classics',name='Famous ones',intro='True stories. Real code, or close to it, with a few names changed so you can\'t guess.',rounds=C),**S}
+assert set(ORDER)==set(S);S={k:S[k] for k in ORDER}
 for k,v in S.items():
     for r in v['rounds']:   # a lasting id: answers are stored under it, so never change one after launch
         t=re.sub(r'[^a-z0-9]+','-',r['title'].lower()).strip('-');r2=dict(id=k+'/'+t[:48].strip('-'),**r);r.clear();r.update(r2)

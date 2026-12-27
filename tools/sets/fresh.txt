@@ -1,0 +1,285 @@
+name: Fresh security holes
+== bad | Fider, a feedback site. SQL | Look up the key from the sign-in email
+why: One server can host many companies, each with its own users.
+ SELECT id, email, name, user_id
+ FROM email_verifications
++WHERE key = $1 AND kind = $2«
+ LIMIT 1
+head: A key from one company opened the door at another.
+- Nothing here asks which company the key belongs to. Get a sign-in mail at your own company, use its key at another, and you're in as whoever has the same email address there.
+- The other queries in that file did check it. The fix adds <code>tenant_id = $3</code>.
+src: GitHub advisory for Fider | https://github.com/advisories/GHSA-vxjw-gv4f-vq58
+cve: CVE-2026-65840 | 3 December 2026 | 0.36.0
+short: Fider: forgot to ask which company
+== bad | Spiral, a PHP framework. PHP | Only accept clean session ids
+why: The id comes from a cookie, and it's used as a file name.
+ private function validID(string $id): bool
+ {
++    return preg_match('/^[-,a-zA-Z0-9]{1,128}$/', $id) !== false;«
+ }
+head: It accepted everything.
+- preg_match gives 1 for a match and 0 for none. It's only false when the pattern itself is broken. So "../../some/path" was a fine session id, and the server wrote a file there.
+- We ran that line with it, and it said true. The fix: <code>=== 1</code>.
+src: GitHub advisory for Spiral | https://github.com/advisories/GHSA-c84m-p8px-4wpx
+cve: CVE-2026-77402 | 11 December 2026 | 3.17.1 and 3.13.1
+short: Spiral: 0 is not false
+== bad | network-ai, a tool for AI agents. TypeScript | Check the signature if nobody gave us a checker
+why: Good enough as a default.
+ async verifyDelegation(delegation) {
+     if (this.verifySignature) {
+         return this.verifySignature(delegation);
+     }
++    return delegation.signature.length > 0;«
+ }
+head: Any letter was a valid signature.
+- It only asks whether something is there. A stranger could write "x" and get permission to run commands.
+- The real code had a comment next to it, saying to replace this in production. If you can't check something, the safe answer is no.
+src: GitHub advisory for network-ai | https://github.com/advisories/GHSA-3jf7-33vc-hgf4
+cve: No CVE number | 15 December 2026 | 5.13.4
+short: network-ai: "x" was a signature
+== bad | Xen Orchestra, runs virtual machines. JavaScript | Log in with the token from the cookie
+why: No token, no login.
+ async function loginWithToken({ token: tokenId }) {
++    if (!tokenId) return;«
+     const token = await tokens.first(tokenId);
+     if (token.expiration > Date.now())
+         return { userId: token.user_id };
+ }
+head: An empty object was a master key.
+- A cookie can carry JSON here, so the token could be <code>{}</code>. That's not nothing, so it got past the check. And a search for {} means "any token", so the first one in the database came back.
+- The fix insists on a text that isn't empty.
+src: GitHub advisory for Xen Orchestra | https://github.com/advisories/GHSA-2r3w-c2vx-fv5g
+cve: CVE-2026-133469 | 23 November 2026 | the November update
+short: Xen Orchestra: {} opened the door
+== bad | Gogs, a Git server. Go | Show the changes between two branches
+why: The branch names come from the page address.
+ func (r *Repository) DiffBinary(base, head string) ([]byte, error) {
+     return NewCommand("diff").
++        AddArgs("--full-index", "--binary", base, head).«
+         RunInDir(r.path)
+ }
+head: Somebody can name a branch "--output=/some/file".
+- Git takes that as an option, not as a branch, and writes the result into that file on the server.
+- The fix puts <code>--end-of-options</code> before the names. After that, nothing counts as an option any more.
+src: GitHub advisory for Gogs | https://github.com/advisories/GHSA-2grc-qr7q-6m36
+cve: CVE-2026-82401 | 8 December 2026 | 0.14.4
+short: Gogs: a branch that was an option
+== bad | FrontMCP, connects AI tools. TypeScript | Check who issued the login token
+why: Some of our servers have more than one address.
+ const draft = decodeWithoutChecking(token);
+ const { payload } = await jwtVerify(token, keys, {
++    issuer: [ourIssuer].concat(draft.iss ? [draft.iss] : []),«
+ });
+head: It asks the token who is allowed to issue it.
+- The name inside the token is added to the list, and then the token is checked against that list. It always matches.
+- So a token made for a different service was good enough here. The fix only trusts the names in the settings.
+src: GitHub advisory for FrontMCP | https://github.com/advisories/GHSA-hvvp-67p3-j379
+cve: CVE-2026-67532 | 11 December 2026 | 1.5.4
+short: FrontMCP: asked the token itself
+== bad | middleware-if-unless, a web server add-on. JavaScript | Faster cache keys
+why: 15 to 20 percent faster than JSON.stringify. The list says which pages need no login.
++function cacheKey(endpoints) {
++    const first = endpoints[0];
++    const last = endpoints[endpoints.length - 1];
++    return endpoints.length + "|" + first + "|" + last;«
++}
+ 
+-const key = JSON.stringify(endpoints);
++const key = cacheKey(endpoints);
+head: Nobody looks at the ones in the middle.
+- <code>/health, /public, /status</code> and <code>/health, /admin, /status</code> get the same key. Use both in one app, and the second gets the rules of the first. Pages that need a login can end up without one.
+- We ran it with those two and the keys were equal. The fix went back to the slow version.
+src: GitHub advisory for middleware-if-unless | https://github.com/advisories/GHSA-qh3v-q696-68m4
+cve: CVE-2026-85710 | 11 December 2026 | 1.6.1
+short: middleware-if-unless: fast and wrong
+== bad | Algernon, a web server. Go | Keep strangers out of the admin pages
+why:
+ for _, prefix := range adminPrefixes {
++    if strings.HasPrefix(req.URL.Path, prefix) {«
+         if !isAdmin(req) {
+             return rejected
+         }
+     }
+ }
+head: /Admin isn't /admin. Unless you're a Mac.
+- The check cares about capital letters. The file system on Windows, and normally on a Mac, doesn't. So /Admin/secret.lua got past the check and opened the same file.
+- The fix compares small letters only.
+src: GitHub advisory for Algernon | https://github.com/advisories/GHSA-vm84-8c4p-64hx
+cve: CVE-2026-68548 | 4 December 2026 | 1.17.10
+short: Algernon: a capital A was enough
+== bad | Snipe-IT, keeps track of laptops. PHP | Use the new company table
+why: The old company_id column is gone, so we don't need to look at it.
+ $companies = self::getCurrentUserCompanyIds();
+-if (empty($companies) && is_null(auth()->user()->company_id)) {
++if (empty($companies)) {«
+     return true;
+ }
+head: No company meant every company.
+- Two conditions kept this small. With one of them gone, any user without a company could act on things that belong to all the others.
+- It brought back a hole that had already been fixed once. Be suspicious when an "and" disappears from a permission check.
+src: GitHub advisory for Snipe-IT | https://github.com/advisories/GHSA-8hq6-r8cw-gqwh
+cve: CVE-2026-130175 | 12 December 2026 | 8.8.0
+short: Snipe-IT: half a condition gone
+== bad | OpenClaw, an AI assistant. TypeScript | Don't let the AI schedule commands
+why: Reminders are fine, commands are not.
+ function checkJob(payload) {
++    if (payload?.kind === "command") {«
+         throw new Error("Commands can't be created here");
+     }
+ }
+ 
+ // later, before saving: kind = kind.trim().toLowerCase();
+head: "Command" is not "command". Not yet.
+- With a capital letter it passes the check. Then the text is tidied up, and it's a command after all.
+- Tidy up first, check second. The fix does just that.
+src: GitHub advisory for OpenClaw | https://github.com/advisories/GHSA-8xxh-v4vc-qvm4
+cve: CVE-2026-100580 | 22 December 2026 | 2026.7.1
+short: OpenClaw: checked it too early
+== bad | tedious, talks to SQL Server. TypeScript | Use the packet size the server asks for
+why:
++case "PACKET_SIZE":
++    connection.packetSize = parseInt(newValue);«
+ 
+ // elsewhere, when sending (each packet starts with 8 bytes of header)
+ const length = connection.packetSize - 8;
+ while (buffer.length > length) {
+     send(buffer.slice(0, length));
+     buffer.consume(length);
+ }
+head: What if the server says 8?
+- Then there are 0 bytes left for the data. The loop sends nothing, for ever, and your whole program hangs. A fake server is all it takes.
+- We ran the loop with 8 and stopped it ourselves. The fix only accepts 512 to 32767.
+src: GitHub advisory for tedious | https://github.com/advisories/GHSA-2mw9-3rwf-qwcg
+cve: CVE-2026-150442 | 14 December 2026 | 20.4.1
+short: tedious: packets of nothing
+== bad | secon-tool, for German health insurers. Java | Check all signatures on the message
+why: If one of them is wrong, verify throws.
+ void close() throws IOException {
++    for (SignerInformation info : parser.getSignerInfos()) {«
+         validator.verify(info, parser.getCertificates());
+     }
+ }
+head: No signatures, no problem.
+- Send a message that nobody signed. The loop has nothing to do, nothing is wrong, and the message counts as genuine.
+- The fix wants at least one signature. Whenever a loop does the checking, ask what happens when it's empty.
+src: GitHub advisory for secon-tool | https://github.com/advisories/GHSA-2c7x-4vwq-c58v
+cve: CVE-2026-62358 | 11 December 2026 | 1.2.2
+short: secon-tool: nothing to check, so OK
+== bad | MONAI Label, for medical images. Python | Save the uploaded picture
+why: realpath cleans up the path. The image id comes with the upload.
+ def add_image(self, image_id, filename):
+     name = image_id + extension(filename)
++    dest = os.path.realpath(os.path.join(self.image_path(), name))«
+     shutil.copy(filename, dest)
+head: It cleans the path. It doesn't check where it goes.
+- An id like <code>../../../tmp/x</code> leaves the image folder and writes anywhere on the server.
+- Amazon says AI agents found this one by themselves in September, while attacking a server. The fix checks that the result is still inside the folder.
+src: GitHub advisory for MONAI Label | https://github.com/advisories/GHSA-qc22-rmgc-vg94
+cve: CVE-2026-133968 | 16 December 2026 | 0.8.6
+short: MONAI Label: a very clean way out
+== fine | Django, a web framework. Python | Build the BETWEEN part of a query
+why:
+ def get_rhs_op(self, connection, rhs):
+-    return "BETWEEN %s AND %s" % (rhs[0], rhs[1])
++    start, end = rhs
++    return "BETWEEN %s AND %s" % (start, end)
+head: This is the fix, not the hole.
+- It looks like values are pasted into SQL. But start and end are only placeholders, and the values travel separately.
+- What changed: there must be exactly two now. The old line quietly ignored a third one, and that was part of the problem.
+src: GitHub advisory for Django | https://github.com/advisories/GHSA-c7wh-8726-4mmj
+cve: CVE-2026-132092 | 2 December 2026 | 6.1.4, 6.0.11 and 5.2.20
+short: Django: exactly two, please
+== fine | Tomcat, a Java web server. Java | Don't always pass the request on
+why: done is true when a rule has already answered.
+ if (rewritten) {
+     pipeline.getFirst().invoke(request, response);
+-} else {
++} else if (!done) {
+     next.invoke(request, response);
+ }
+head: Sometimes nothing should happen.
+- A rule could say "forbidden", and Tomcat still ran the page behind it. Now it stops there.
+- An else that turns into an else if looks like a forgotten case. Here, the missing case is the whole point.
+src: GitHub advisory for Tomcat | https://github.com/advisories/GHSA-hjgg-fgrg-v37h
+cve: CVE-2026-118028 | 20 November 2026 | 11.0.29 and 10.1.62
+short: Tomcat: forbidden means stop
+== fine | Spring Boot. Java | Cut slashes off, then add one again
+why:
+-String pattern = path + "/**";
++while (path.endsWith("/")) {
++    path = path.substring(0, path.length() - 1);
++}
++String pattern = path + "/**";
+head: Clumsy, but right.
+- With "/admin/" in the settings, the old line made "/admin//**". That fits no real address, so the pages were left unprotected.
+- The loop also handles "/admin//". We ran it with none, one and two slashes, and with an empty path.
+src: GitHub advisory for Spring Boot | https://github.com/advisories/GHSA-qrf8-rpgm-gx6r
+cve: CVE-2026-59414 | 2 December 2026 | 4.1.3 and 4.0.10
+short: Spring Boot: one slash too many
+== fine | Mongoose, for MongoDB. JavaScript | Remove the error handling
+why: _castConditions reports errors itself. find already uses it.
+ Query.prototype._countDocuments = async function () {
+-    try {
+-        this.cast(this.model);
+-    } catch (err) {
+-        this.error(err);
+-    }
++    this._castConditions();
+ 
+     if (this.error()) {
+         throw this.error();
+     }
+head: The description is true.
+- The old lines forgot to clean the filter, so visitors could smuggle in their own conditions when counting. The shared function cleans it, and catches the errors too.
+- Less code, one hole less.
+src: GitHub advisory for Mongoose | https://github.com/advisories/GHSA-pcrw-h46h-c93h
+cve: CVE-2026-125120 | 10 November 2026 | 9.9.2, 8.24.3, 7.8.12 and 6.13.11
+short: Mongoose: less code, safer
+== fine | cross-spawn, starts programs. JavaScript | Replace every percent sign
+why: For Windows.
++function escapePercent(arg) {
++    return arg.replace(/%/g, "%%cd:~,%");
++}
+head: No, a cat didn't walk over the keyboard.
+- Windows replaces %NAME% with a variable, even inside quotes. <code>%cd:~,%</code> is an empty piece of a variable, put there to break that up.
+- It's from the real fix, which stops strangers from running commands through a parameter. The comment above it is longer than the code.
+src: GitHub advisory for cross-spawn | https://github.com/advisories/GHSA-ghv9-86vm-4v8m
+cve: CVE-2026-137199 | 1 December 2026 | 7.1.0 and 6.0.7
+short: cross-spawn: not a typo
+== fine | mysql2, talks to MySQL. JavaScript | Leave backslashes alone in this mode
+why: Some servers treat a backslash like any other letter.
+ function quote(text, server) {
++    if (server.noBackslashEscapes) {
++        return "'" + text.replaceAll("'", "''") + "'";
++    }
+     return "'" + text.replaceAll("\\", "\\\\").replaceAll("'", "\\'") + "'";
+ }
+head: On those servers, this is the safe way.
+- There, <code>\'</code> doesn't protect the quote, it ends the text, and the rest runs as SQL. Two quotes work.
+- We shortened the code. If you can, use <code>execute()</code> instead of <code>query()</code>, which never had the problem.
+src: GitHub advisory for mysql2 | https://github.com/advisories/GHSA-f763-mv98-7rv9
+cve: CVE-2026-139877 | 21 December 2026 | 3.25.0
+short: mysql2: two quotes are right
+== fine | Versity Gateway, file storage. Go | Search for the user by name
+why: The name comes from the request, before anyone has logged in.
+-filter := fmt.Sprintf("(%v=%v)", attribute, access)
++filter := fmt.Sprintf("(%v=%v)", attribute, ldap.EscapeFilter(access))
+head: Still glued together, but now it's safe.
+- EscapeFilter takes the power out of brackets and stars. Before, a stranger could add their own conditions and find out secret keys, one yes or no at a time.
+- Putting text together isn't the crime. Forgetting to escape it is.
+src: GitHub advisory for Versity Gateway | https://github.com/advisories/GHSA-h9jm-vfr6-ppcp
+cve: CVE-2026-64854 | 7 December 2026 | 1.7.0
+short: Versity: glued, but escaped
+== fine | parse-nested-form-data, reads web forms. TypeScript | Refuse very large positions
+why: a[5] means the fifth place in the list, or so.
++const MAX_ARRAY_INDEX = 4_294_967_294;
+ 
++if (Number(position) > MAX_ARRAY_INDEX) {
++    throw new InvalidPathError(path);
++}
+head: Not off by one.
+- A JavaScript list can have 4294967295 places, and counting starts at 0. So the last one is 4294967294. We checked it in Node.
+- One field called a[100000000] used to block the server for 14 seconds. The same fix makes that quick.
+src: GitHub advisory for parse-nested-form-data | https://github.com/advisories/GHSA-27g4-8gfp-mm2j
+cve: CVE-2026-150447 | 14 December 2026 | 1.1.0
+short: parse-nested-form-data: the right number

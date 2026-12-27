@@ -1,0 +1,200 @@
+name: Shell
+== bad | A build server | Clean the build folder
+why:
++cd /srv/build/output«
+ rm -rf ./*
+head: If the folder isn't there, it cleans something else.
+- cd fails, the script shrugs and carries on, and rm empties whatever folder you happen to be in.
+- We ran it in a test folder, and that one was empty afterwards. Write <code>cd /srv/build/output || exit 1</code>.
+src: ShellCheck: SC2164 | https://www.shellcheck.net/wiki/SC2164
+short: Cleaned the wrong folder
+== bad | A photo script | Move the new pictures
+why:
+ for photo in inbox/*.jpg; do
++    mv $photo archive/«
+ done
+head: "my dog.jpg" is two files now.
+- Without quotes, the shell splits at the space. mv looks for "inbox/my" and "dog.jpg".
+- We ran it, and the dog stayed behind. Write <code>mv "$photo" archive/</code>.
+src: ShellCheck: SC2086 | https://www.shellcheck.net/wiki/SC2086
+short: Split the dog in two
+== bad | A disk check | Warn when more than 90 percent is used
+why:
++if [ $used > 90 ]; then«
+     echo "Disk almost full"
+ fi
+head: It always warns, and makes a file called 90.
+- In single brackets, <code>></code> isn't "greater than". It sends the output into a file.
+- We ran it with 10 percent. Use <code>[ "$used" -gt 90 ]</code>.
+src: ShellCheck: SC2071 | https://www.shellcheck.net/wiki/SC2071
+short: Wrote a file named 90
+== bad | A log report | Count the errors
+why:
+ errors=0
++cat app.log | while read -r line; do«
+     [[ $line == *ERROR* ]] && errors=$((errors + 1))
+ done
+ echo "$errors errors"
+head: 0 errors. Every day. How nice.
+- The loop after the pipe runs in a second shell. It counts perfectly well, and then takes its number to the grave.
+- We ran it in bash with two errors in the file. Use <code>done &lt; app.log</code> and no cat.
+src: ShellCheck: SC2031 | https://www.shellcheck.net/wiki/SC2031
+short: Counted in another shell
+== bad | A deploy script | Stop if the version can't be read
+why: set -e takes care of that.
+ set -e
+ deploy() {
++    local version=$(cat VERSION)«
+     echo "Deploying $version"
+ }
+head: Deploying nothing.
+- The command fails, but <code>local</code> itself works fine, and that's the result that counts.
+- We ran it without the file, and it went right on. Write <code>local version</code> first, then the assignment on its own line.
+src: ShellCheck: SC2155 | https://www.shellcheck.net/wiki/SC2155
+short: local hid the failure
+== bad | A word list | Sort the file
+why:
++sort words.txt > words.txt«
+head: The file is empty.
+- The shell opens the file for writing before sort even starts, and that empties it. sort then sorts nothing, correctly.
+- We ran it. Use <code>sort -o words.txt words.txt</code>.
+src: ShellCheck: SC2094 | https://www.shellcheck.net/wiki/SC2094
+short: Emptied before reading
+== bad | A nightly backup | Tell us when the backup is done
+why:
++pg_dump shop | gzip > shop.sql.gz && echo "Backup OK"«
+head: It says OK, even when there's no backup.
+- With a pipe, only the last command counts. gzip is perfectly happy to pack nothing.
+- We ran it with a dump that fails: "Backup OK", and an empty file inside. Put <code>set -o pipefail</code> at the top.
+src: Bash manual: Pipelines | https://www.gnu.org/software/bash/manual/html_node/Pipelines.html
+short: Packed nothing, very well
+== bad | A release script | Only go on if a tag was given
+why:
+ tag=$1
++if [ -n $tag ]; then«
+     release "$tag"
+ fi
+head: No tag, no problem, off it goes.
+- Without quotes, an empty tag disappears completely. What's left is <code>[ -n ]</code>, and that's always true.
+- We ran it without a tag. Write <code>[ -n "$tag" ]</code>.
+src: ShellCheck: SC2070 | https://www.shellcheck.net/wiki/SC2070
+short: An empty tag got through
+== bad | A monthly job | Work out next month
+why:
+ month=$(date +%m)
++next=$((month + 1))«
+head: Works until August.
+- A number starting with 0 is read in base eight, and base eight has no 8. In August it says "value too great for base".
+- We ran it with 07 and 08. Write <code>$((10#$month + 1))</code>.
+src: ShellCheck: SC2080 | https://www.shellcheck.net/wiki/SC2080
+short: Broke in August
+== bad | A cleanup script | Delete all log files, everywhere below
+why:
++find . -name *.log -delete«
+head: It only finds one name.
+- The shell fills in the star before find sees it. With one log file here, find looks for exactly that name. With two, it just complains.
+- We ran both. Put quotes around it: <code>-name "*.log"</code>.
+src: ShellCheck: SC2061 | https://www.shellcheck.net/wiki/SC2061
+short: The shell ate the star
+== bad | A cron job | Write everything to the log, errors too
+why:
++./import.sh 2>&1 > import.log«
+head: The errors don't go into the log.
+- It's read from left to right. First the errors go where the output goes now, which is the screen. Only then does the output move to the file.
+- We ran it. Turn it around: <code>&gt; import.log 2>&1</code>.
+src: Bash manual: Redirections | https://www.gnu.org/software/bash/manual/html_node/Redirections.html
+short: Errors went the other way
+== bad | A server check | Check every server on the list
+why: The check waits for the server's answer.
+ while read -r server; do
+     echo "Checking $server"
++    ssh "$server" uptime«
+ done < servers.txt
+head: Only the first server is ever checked.
+- ssh reads the rest of the list as its own input. When it's done, there's nothing left for the loop.
+- We ran the same loop with a small program that reads its input like ssh does: one of three. Use <code>ssh -n</code>.
+src: ShellCheck: SC2095 | https://www.shellcheck.net/wiki/SC2095
+short: ssh swallowed the list
+== fine | A start script | Use port 8080 if none is set
+why:
+-if [ -z "$PORT" ]; then
+-    PORT=8080
+-fi
++PORT=${PORT:-8080}
+head: Looks like line noise, does the job.
+- <code>:-</code> means "or else this". We ran it with and without a port, and with an empty one.
+src: Bash manual: Parameter expansion | https://www.gnu.org/software/bash/manual/html_node/Shell-Parameter-Expansion.html
+short: :- gives a default
+== fine | A greeting script | Remove the quotes
+why:
+-if [[ "$name" == J* ]]; then
++if [[ $name == J* ]]; then
+     echo "Hello J"
+ fi
+head: In double square brackets, that's safe.
+- Bash doesn't split anything in there. We ran it with "John Smith" and with an empty name.
+- In single brackets you'd need the quotes.
+src: Bash manual: Conditional constructs | https://www.gnu.org/software/bash/manual/html_node/Conditional-Constructs.html
+short: No quotes needed in [[ ]]
+== fine | A log cleaner | Empty the log file with a colon
+why:
+-rm app.log
+-touch app.log
++: > app.log
+head: The colon does nothing, and that's the point.
+- The <code>></code> empties the file, and the colon is a command that does nothing. The program writing to it doesn't lose its file.
+- We ran it: 0 bytes, same file.
+src: Bash manual: The colon builtin | https://www.gnu.org/software/bash/manual/html_node/Bourne-Shell-Builtins.html
+short: : > file empties it
+== fine | A wrapper script | Pass everything on
+why:
+-real-program $*
++real-program "$@"
+head: Now names with spaces arrive in one piece.
+- <code>"$@"</code> hands over each argument as it was. The old one glued them together and split them again at every space.
+- We ran both with "my file": one argument, and two.
+src: Bash manual: Special parameters | https://www.gnu.org/software/bash/manual/html_node/Special-Parameters.html
+short: "$@" keeps arguments whole
+== fine | An installer | Clean up at the top of the script
+why: Before there's anything to clean?
+ tmp=$(mktemp)
++trap 'rm -f "$tmp"' EXIT
+ download > "$tmp"
+ install "$tmp"
+head: It only runs at the end.
+- trap remembers the command, and runs it when the script stops, even if something fails halfway.
+- We ran it with an error in the middle, and the file was gone.
+src: Bash manual: trap | https://www.gnu.org/software/bash/manual/html_node/Bourne-Shell-Builtins.html
+short: trap cleans up at the end
+== fine | A deploy script | Stopping it may fail, that's fine
+why: It isn't running the first time.
+ set -e
+-stop-server
++stop-server || true
+ copy-files
+ start-server
+head: A small shrug, on purpose.
+- <code>set -e</code> stops the script at the first error. <code>|| true</code> makes an exception for this one line.
+- We ran it with a command that fails, and it went on. Don't do it on every line, though.
+src: Bash manual: The set builtin | https://www.gnu.org/software/bash/manual/html_node/The-Set-Builtin.html
+short: || true lets it fail
+== fine | A project template | Make all the folders in one go
+why:
+-mkdir app
+-mkdir app/src
+-mkdir app/test
+-mkdir app/docs
++mkdir -p app/{src,test,docs}
+head: Bash writes them out for you.
+- It turns into app/src app/test app/docs, and <code>-p</code> makes app as well. We ran it.
+- This is a bash trick. Plain sh would make one oddly named folder.
+src: Bash manual: Brace expansion | https://www.gnu.org/software/bash/manual/html_node/Brace-Expansion.html
+short: Curly brackets make a list
+== fine | A version script | Remove cat
+why:
+-version=$(cat VERSION)
++version=$(< VERSION)
+head: The shell can read by itself.
+- <code>$(&lt; file)</code> gives you what's in the file, without starting another program. We ran both.
+src: Bash manual: Command substitution | https://www.gnu.org/software/bash/manual/html_node/Command-Substitution.html
+short: $(< file) reads a file

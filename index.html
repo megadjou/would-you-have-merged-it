@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Would you have merged it?</title>
-<meta name="claude:search" content="A short browser game for programmers. You see five code changes in the programming language you pick, printed on old striped computer paper, and stamp each one approved or rejected. Then you find out what it really did. A code review quiz with a score to share, for Java, Spring, Hibernate, JavaScript, Python, C#, Rust, Kotlin, Swift and Flutter.">
-<meta name="description" content="Pick your language and review five code changes. Some are disasters, some only look like one. Approve or reject.">
+<meta name="claude:search" content="A short browser game for programmers. You see five code changes in the programming language you pick, printed on old striped computer paper, and stamp each one approved or rejected. Then you find out what it really did. A code review quiz with a score to share, for Java, Spring, Hibernate, JavaScript, TypeScript, Python, C#, Go, Rust, Kotlin, Swift, Flutter, PHP, Ruby, C, C++, SQL and Shell, plus recent security holes from real open source projects.">
+<meta name="description" content="Pick your language and review five code changes. Some are disasters, some only look like one. Now with real security holes from the last few weeks.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,500..800&family=IBM+Plex+Mono:wght@400;600&display=swap">
 <style>
 /* A blue desk, striped computer paper, two rubber stamps. Same in both themes. */
@@ -81,6 +81,7 @@ h2{font-size:clamp(23px,4.4vw,33px);font-weight:800;font-stretch:90%;line-height
 .tell a{color:#fff;text-underline-offset:3px}
 .next{margin-top:22px;min-height:52px;padding:0 26px;background:#ffd23f;color:var(--ink);border:0;font-weight:800;font-size:19px}
 .next:hover{background:#ffe07a}
+.pick .wide{grid-column:1/-1}.pick .hot small{display:block;margin-top:2px}
 #account{margin-top:22px;max-width:62ch}#account .small{font-size:15px;margin-top:8px}#account .plain{margin-top:0}
 .next{margin-right:10px}.plain{background:none;color:#fff;box-shadow:inset 0 0 0 2px #fff;}.plain:hover{background:var(--deep)}
 .score{font-size:clamp(96px,26vw,190px);font-weight:800;font-stretch:80%;line-height:.86;margin:20px 0 12px;letter-spacing:-.03em}
@@ -93,17 +94,26 @@ footer p{max-width:66ch}
 </style>
 <footer><p><span id="about"></span> <span id="count" hidden>We count answers under a random number, not your name. <a href="privacy.html" style="color:inherit">Privacy</a>.</span> <button class="snd" id="snd">Turn sound off</button></p></footer>
 <script>const SETS=[],add=s=>SETS.push(s);</script>
+<script src="sets/fresh.js"></script>
 <script src="sets/classics.js"></script>
 <script src="sets/java.js"></script>
 <script src="sets/spring.js"></script>
 <script src="sets/jpa.js"></script>
 <script src="sets/js.js"></script>
+<script src="sets/ts.js"></script>
 <script src="sets/python.js"></script>
 <script src="sets/csharp.js"></script>
+<script src="sets/go.js"></script>
 <script src="sets/rust.js"></script>
 <script src="sets/kotlin.js"></script>
 <script src="sets/swift.js"></script>
 <script src="sets/flutter.js"></script>
+<script src="sets/php.js"></script>
+<script src="sets/ruby.js"></script>
+<script src="sets/c.js"></script>
+<script src="sets/cpp.js"></script>
+<script src="sets/sql.js"></script>
+<script src="sets/shell.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i),game=$('game');
@@ -117,12 +127,13 @@ function thud(){if(!sound)return;try{ac=ac||new(window.AudioContext||window.webk
 const sheet=(r,play)=>`<section class="paper ${play?'play':''}" id="paper"><p class="meta">${r.lang?r.lang+'. ':''}${r.when}</p><h2>${r.title}</h2><p class="why">${esc(r.why)}</p><div class="code" tabindex="-1"><div class="rows">${r.code.map(([s,t],i)=>`<button class="ln ${s==='+'?'add':s==='-'?'del':''}" data-i="${i}"><i>${s}</i>${esc(t)}</button>`).join('')}</div></div><p class="hint" id="hint">See a problem? Tap that line first, then reject.</p></section>`;
 function home(){
  if(location.hash)try{history.replaceState(null,'',location.pathname+location.search)}catch{}
- set=null;ROUNDS=[];res=[];at=0;$('dots').innerHTML='';$('about').textContent='The famous ones really happened. The rest are examples of real traps. We ran the code, or checked the official documentation where it says so.';
+ set=null;ROUNDS=[];res=[];at=0;$('dots').innerHTML='';$('about').textContent='The security holes and the famous ones really happened. The rest are examples of real traps. We ran the code, or checked the official documentation where it says so.';
  const n=(s,c)=>[c>5?c+' changes':'',best[s]!=null?`Best ${best[s]}/5`:c>5?'':'Not played yet'].filter(Boolean).join('. ');
- game.innerHTML=`<h2 class="lead">Pick your language.</h2><p>Five changes each. Some are disasters. Some only look like one.</p><ul class="pick">${SETS.map(s=>`<li><button data-s="${s.id}">${s.name}<small>${n(s.id,s.rounds.length)}</small></button></li>`).join('')}<li><button class="mix" data-s="mix">A bit of everything<small>${n('mix')}</small></button></li></ul><div id="account"></div>`;account();
+ game.innerHTML=`<h2 class="lead">Pick your language.</h2><p>Five changes each. Some are disasters. Some only look like one.</p><ul class="pick"><li class="wide"><button class="hot" data-s="fresh">Fresh security holes<small>Real ones, made public in the last few weeks. Would you have caught them?</small><small>${n('fresh',ALL('fresh'))}. Updated ${UPDATED}</small></button></li>${SETS.filter(s=>s.id!=='fresh').map(s=>`<li><button data-s="${s.id}">${s.name}<small>${n(s.id,s.rounds.length)}</small></button></li>`).join('')}<li><button class="mix" data-s="mix">A bit of everything<small>${n('mix')}</small></button></li></ul><div id="account"></div>`;account();
  game.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>open_(b.dataset.s));scrollTo(0,0);
 }
 // Five at random: always a mix of both kinds, and ones you haven't seen come first.
+const UPDATED='27 December 2026';
 const ALL=id=>SETS.find(s=>s.id===id)?.rounds.length||0;
 const seen=(()=>{try{return new Set(JSON.parse(localStorage.getItem('merged-seen')||'[]'))}catch{return new Set}})();
 function deal(all){
@@ -220,7 +231,7 @@ function stamp(yes){
  $('paper').classList.remove('play');
  let you;
  if(yes&&ok)you='You approved it. Good call.';
- else if(yes)you=`You approved it after ${secs} second${secs===1?'':'s'}.`+(set.id==='classics'?' So did they.':' It\'s live now.');
+ else if(yes)you=`You approved it after ${secs} second${secs===1?'':'s'}.`+(/^(classics|fresh)\//.test(r.key)?' So did they.':' It\'s live now.');
  else if(!ok)you='You rejected it. You\'d have thrown away a good one.';
  else if(tag==='x')you='You rejected it, and you found the exact line.';
  else if(tag)you=r.near;

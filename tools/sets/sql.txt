@@ -1,0 +1,206 @@
+name: SQL
+== bad | A company list | Find the people without a manager
+why:
+ SELECT name FROM staff
++WHERE manager = NULL;«
+head: Nobody. Not even the boss.
+- NULL means "unknown", and nothing equals unknown, not even another unknown.
+- We ran it on Postgres. Write <code>IS NULL</code>.
+src: PostgreSQL docs: Comparison | https://www.postgresql.org/docs/current/functions-comparison.html
+short: Nothing equals NULL
+== bad | A shop | Find customers who never ordered
+why: Some old orders have no customer.
+ SELECT name FROM customers
++WHERE id NOT IN (SELECT customer_id FROM orders);«
+head: One order without a customer, and the list is empty.
+- "Is 7 not in this list?" With an unknown in the list, the honest answer is "don't know", so nobody makes it through.
+- We ran it with a single NULL. Use <code>NOT EXISTS</code>.
+src: PostgreSQL docs: NOT IN | https://www.postgresql.org/docs/current/functions-subquery.html#FUNCTIONS-SUBQUERY-NOTIN
+short: One NULL emptied the list
+== bad | A report | Show every customer, and their paid orders
+why: LEFT JOIN keeps the ones without orders.
+ SELECT c.name, o.total
+ FROM customers c
+ LEFT JOIN orders o ON o.customer_id = c.id
++WHERE o.status = 'paid';«
+head: Customers without a paid order are gone.
+- For them, status is NULL, and WHERE throws them right out again.
+- We ran it. Move the check up into the join: <code>AND o.status = 'paid'</code>.
+src: PostgreSQL docs: Outer joins | https://www.postgresql.org/docs/current/queries-table-expressions.html#QUERIES-JOIN
+short: The WHERE undid the join
+== bad | A login system | A function that ends one session
+why:
+ CREATE FUNCTION end_session(id int) RETURNS void
+ LANGUAGE sql AS $$
++    DELETE FROM sessions WHERE id = id;«
+ $$;
+head: Everybody is logged out.
+- Both ids mean the column. Every row has an id that equals itself.
+- We ran it on Postgres with three sessions, and all three were gone. Call the parameter <code>p_id</code>.
+src: PostgreSQL docs: Arguments for SQL functions | https://www.postgresql.org/docs/current/xfunc-sql.html#XFUNC-SQL-FUNCTION-ARGUMENTS
+short: Every id equals itself
+== bad | A newsletter | Active readers in Paris or Rome
+why:
+ SELECT email FROM readers
++WHERE city = 'Paris' OR city = 'Rome' AND active;«
+head: Paris gets mail, active or not.
+- AND goes before OR. So it's everyone in Paris, plus the active ones in Rome.
+- We ran it. Add brackets, or write <code>city IN ('Paris', 'Rome') AND active</code>.
+src: PostgreSQL docs: Operator precedence | https://www.postgresql.org/docs/current/sql-syntax-lexical.html#SQL-PRECEDENCE
+short: AND went first
+== bad | A dashboard | Count the customers
+why: Any column will do.
++SELECT count(phone) FROM customers;«
+head: Customers without a phone don't count.
+- <code>count(phone)</code> counts the rows where there is a phone.
+- We ran it with three customers and got 2. Use <code>count(*)</code>.
+src: PostgreSQL docs: Aggregate functions | https://www.postgresql.org/docs/current/functions-aggregate.html
+short: No phone, no customer
+== bad | A sales report | All orders from January
+why: From the first to the 31st.
+ SELECT sum(total) FROM orders
++WHERE created_at BETWEEN '2026-01-01' AND '2026-01-31';«
+head: The last day is missing.
+- created_at has a time as well, and 31 January without a time means midnight, at the start of the day.
+- We ran it with an order at noon on the 31st. Write <code>&gt;= '2026-01-01' AND created_at &lt; '2026-02-01'</code>.
+src: PostgreSQL wiki: Don't use BETWEEN with timestamps | https://wiki.postgresql.org/wiki/Don%27t_Do_This#Don.27t_use_BETWEEN_.28especially_with_timestamps.29
+short: January lost a day
+== bad | A course site | Show how much is done
+why:
++SELECT count(*) FILTER (WHERE done) / count(*) * 100 AS percent«
+ FROM lessons;
+head: 0 percent, until the very last lesson.
+- Two whole numbers, so 3 / 4 is 0. And 0 times 100 is still 0.
+- We ran it on Postgres. Multiply by <code>100.0</code> first.
+src: PostgreSQL docs: Mathematical operators | https://www.postgresql.org/docs/current/functions-math.html
+short: Stuck at zero percent
+== bad | A shop | Show the products page by page
+why: Ten at a time.
+ SELECT id, name FROM products
++LIMIT 10 OFFSET 20;«
+head: Some products show up twice, others never.
+- Without ORDER BY, the database may use any order it likes, and a different one next time.
+- We ran it, changed one product, ran it again, and the page was different. Add <code>ORDER BY id</code>.
+src: PostgreSQL docs: LIMIT and OFFSET | https://www.postgresql.org/docs/current/queries-limit.html
+short: Pages without an order
+== bad | Accounting | Add up card and cash payments
+why:
+ SELECT sum(amount) FROM (
+     SELECT amount FROM card_payments
++    UNION«
+     SELECT amount FROM cash_payments
+ ) AS payments;
+head: Two people paid 20, and one of them doesn't count.
+- UNION removes doubles. Two payments of the same amount look like one.
+- We ran it with 20 and 20 and got 20. Use <code>UNION ALL</code>.
+src: PostgreSQL docs: Combining queries | https://www.postgresql.org/docs/current/queries-union.html
+short: Threw away equal payments
+== bad | An invoice list | Total and paid, per invoice
+why:
+ SELECT i.id, sum(l.price) AS total, sum(p.amount) AS paid
+ FROM invoices i
+ JOIN lines l ON l.invoice_id = i.id
++JOIN payments p ON p.invoice_id = i.id«
+ GROUP BY i.id;
+head: Two payments, and the total doubles.
+- Every line is paired with every payment. Three lines and two payments make six rows, and it's all added up.
+- We ran it: an invoice of 60 became 120. Add each one up in its own subquery first.
+src: PostgreSQL docs: Joined tables | https://www.postgresql.org/docs/current/tutorial-join.html
+short: Every line, times every payment
+== bad | A house list | Sort by house number
+why:
+ -- house_number is text, because of 12a
+ SELECT street, house_number FROM houses
++ORDER BY house_number;«
+head: 1, 10, 100, 12a, 2.
+- Text is sorted letter by letter, and "10" comes before "2".
+- We ran it. Sort by the number at the front first, for example with <code>substring(house_number from '^\d+')::int</code>.
+src: PostgreSQL docs: Sorting rows | https://www.postgresql.org/docs/current/queries-order.html
+short: Ten before two
+== fine | A search page | Start with a condition that's always true
+why:
+ SELECT name FROM products
++WHERE 1 = 1
+   AND price < 50
+   AND in_stock;
+head: Silly, harmless, and very common.
+- Now every real condition starts with AND, which is handy when a program puts them together. The database throws it out.
+- We ran it with and without: same rows.
+src: PostgreSQL docs: The WHERE clause | https://www.postgresql.org/docs/current/queries-table-expressions.html#QUERIES-WHERE
+short: 1 = 1 does no harm
+== fine | An address change | Find the rows that really changed
+why:
+ SELECT id FROM people
+-WHERE old_city <> new_city
++WHERE old_city IS DISTINCT FROM new_city;
+head: Long-winded, but it's the right one.
+- The old line missed everyone whose city was empty before. This one treats NULL like a normal value.
+- We ran both with a NULL in there.
+src: PostgreSQL docs: IS DISTINCT FROM | https://www.postgresql.org/docs/current/functions-comparison.html
+short: IS DISTINCT FROM sees NULL
+== fine | A dashboard | Count open and closed tickets together
+why:
+-SELECT count(*) FROM tickets WHERE status = 'open';
+-SELECT count(*) FROM tickets WHERE status = 'closed';
++SELECT count(*) FILTER (WHERE status = 'open')   AS open,
++       count(*) FILTER (WHERE status = 'closed') AS closed
++FROM tickets;
+head: One trip instead of two.
+- FILTER decides row by row which count it belongs to. We ran both ways, with the same numbers.
+src: PostgreSQL docs: Aggregate expressions | https://www.postgresql.org/docs/current/sql-expressions.html#SYNTAX-AGGREGATES
+short: FILTER counts separately
+== fine | A shop | Select the number one
+why: One what?
+ SELECT name FROM customers c
+ WHERE EXISTS (
+-    SELECT * FROM orders o WHERE o.customer_id = c.id
++    SELECT 1 FROM orders o WHERE o.customer_id = c.id
+ );
+head: Nobody looks at it.
+- EXISTS only wants to know if there's a row. What's in it doesn't matter. We ran it with *, with 1 and even with NULL.
+src: PostgreSQL docs: EXISTS | https://www.postgresql.org/docs/current/functions-subquery.html#FUNCTIONS-SUBQUERY-EXISTS
+short: EXISTS doesn't look inside
+== fine | A tag system | Add the tag if it isn't there
+why: No check beforehand.
++INSERT INTO tags (name) VALUES ('java')
++ON CONFLICT (name) DO NOTHING;
+head: Better than checking first.
+- Between checking and adding, somebody else could add it. Here the database does both in one go. The name does need a unique index.
+- We ran it twice and got one row.
+src: PostgreSQL docs: ON CONFLICT | https://www.postgresql.org/docs/current/sql-insert.html#SQL-ON-CONFLICT
+short: Added once, no matter what
+== fine | A contact list | First and last name are swapped
+why: No need for a third column.
++UPDATE people
++SET first_name = last_name,
++    last_name  = first_name
++WHERE id = 7;
+head: It really swaps them.
+- All the right sides use the old row. In most programming languages you'd get the same name twice.
+- We ran it on Postgres. MySQL does this one differently, so check there.
+src: PostgreSQL docs: UPDATE | https://www.postgresql.org/docs/current/sql-update.html
+short: Swapping columns works
+== fine | A cleanup job | Delete and see what was deleted
+why:
+-SELECT * FROM carts WHERE updated_at < now() - interval '30 days';
+-DELETE  FROM carts WHERE updated_at < now() - interval '30 days';
++DELETE FROM carts WHERE updated_at < now() - interval '30 days'
++RETURNING *;
+head: One step, and nothing slips through.
+- RETURNING hands you exactly the rows that went. With two steps, the list and the deletion could differ.
+- We ran it on Postgres.
+src: PostgreSQL docs: RETURNING | https://www.postgresql.org/docs/current/dml-returning.html
+short: RETURNING shows what went
+== fine | A statistics page | Group by column one
+why:
+ SELECT date_trunc('month', created_at) AS month, count(*)
+ FROM orders
+-GROUP BY date_trunc('month', created_at)
+-ORDER BY date_trunc('month', created_at);
++GROUP BY 1
++ORDER BY 1;
+head: 1 means the first column.
+- It isn't the number one. Postgres takes it as "the first thing in the SELECT". We ran both.
+- Swap the columns some day, and it follows along. That can surprise you.
+src: PostgreSQL docs: GROUP BY | https://www.postgresql.org/docs/current/sql-select.html#SQL-GROUPBY
+short: 1 is the first column
