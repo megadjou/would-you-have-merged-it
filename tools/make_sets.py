@@ -53,7 +53,7 @@ q('fine','A plugin system','Use null as the key for the default handler','If no 
      Handler h = handlers.get(type);
 +    return h != null ? h : handlers.get(null);
  }''','Ugly, but it works.',['HashMap allows one null key. It\'s in the documentation, and we ran it.','Don\'t switch to ConcurrentHashMap or <code>Map.of</code> later, though. Those refuse null, and this line would crash.'],['Java docs: HashMap','https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/HashMap.html'],'A null key is allowed'))
-st('spring','Spring and Spring Security',EX+' We ran them in a real Spring Boot app.',
+st('spring','Spring and Spring Security',EX+' We ran them, except where the answer says it comes from the documentation.',
 q('bad','An order import','Save each order in its own transaction','If one order fails, only that one is undone.','''
  @Service
  class OrderImport {
@@ -91,7 +91,7 @@ q('bad','A payment service','Undo the payment if the bank is down','@Transaction
 +    payments.save(new Payment(o));
 +    bank.charge(o);   // throws IOException
 +}''','The payment is saved, and nobody was charged.',['By default Spring only rolls back for unchecked exceptions. IOException is a checked one, so Spring commits.','We ran it: the call failed and the row was still in the database. You need <code>@Transactional(rollbackFor = Exception.class)</code>.'],['Spring docs: Rolling back a declarative transaction','https://docs.spring.io/spring-framework/reference/data-access/transaction/declarative/rolling-back.html'],'Saved a payment that never happened','That\'s it: the kind of exception is the problem.'))
-st('jpa','Hibernate and JPA',EX+' We ran them against a real database.',
+st('jpa','Hibernate and JPA',EX+' We ran them, except where the answer says it comes from the documentation.',
 q('fine','Customer settings','Let customers change their name','Find the customer, set the new name, done.','''
 +@Transactional
 +public void rename(Long id, String name) {
@@ -132,7 +132,7 @@ q('bad','A tagging feature','Add equals and hashCode to Tag','Two tags are the s
 +        return Objects.hash(id);«
 +    }
  }''','Saved tags vanish from their own set.',['A new tag has no id yet. Put it in a HashSet, then save it: it gets an id, its hash changes, and the set looks in the wrong place.','We tried it. The same object, still in the set, and <code>set.contains(tag)</code> said false.'],['Vlad Mihalcea: equals and hashCode with JPA','https://vladmihalcea.com/the-best-way-to-implement-equals-hashcode-and-tostring-with-jpa-and-hibernate/'],'Tags got lost in their own set','Close enough. The id is the problem, because it changes when you save.'))
-st('js','JavaScript',EX+' We ran them.',
+st('js','JavaScript',EX+' We ran them, except where the answer says it comes from the documentation.',
 q('bad','A web shop','Show the cheapest product first','Sort the prices, take the first one.','''
  const prices = products.map(p => p.price);
 +prices.sort();«
@@ -159,7 +159,7 @@ q('fine','A shopping cart','Empty the cart after checkout','Other parts of the p
      pay(cart);
 +    cart.length = 0;
  }''','Strange, but correct.',['In JavaScript you can set an array\'s length, and everything past it is gone. <code>const</code> only stops you replacing the array, not changing it.','We checked: everyone holding the same array sees it empty.'],['MDN: Array length','https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/length'],'Setting length to 0 empties it'))
-st('python','Python',EX+' We ran them.',
+st('python','Python',EX+' We ran them, except where the answer says it comes from the documentation.',
 q('bad','A shopping cart','Start with an empty cart if none is given','Saves the caller from passing one.','''
 +def add(item, cart=[]):«
      cart.append(item)
@@ -186,7 +186,7 @@ q('bad','A toolbar','Create the buttons in a loop','Each button opens its own pa
  buttons = []
  for page in ["home", "news", "help"]:
 +    buttons.append(lambda: open_page(page))«''','Every button opens "help".',['The small function doesn\'t remember the value, it remembers the variable. By the time someone clicks, the loop is over and <code>page</code> is the last one.','We made three, and all three gave the last value. Use <code>lambda page=page: ...</code>.'],['Python FAQ: Lambdas in a loop','https://docs.python.org/3/faq/programming.html#why-do-lambdas-defined-in-a-loop-with-different-values-all-return-the-same-result'],'All buttons did the same thing'))
-st('csharp','C#',EX+' We ran them, except the HttpClient one, which comes from Microsoft\'s documentation.',
+st('csharp','C#',EX+' We ran them, except where the answer says it comes from the documentation.',
 q('bad','A desktop app','Save in the background','If saving fails, we catch it and show a message.','''
 +async void Save() {«
 +    await file.WriteAsync(data);
@@ -218,7 +218,7 @@ q('fine','A payment service','Log the error and throw it again','Someone further
 +    Log(e);
 +    throw;
  }''','That lonely "throw" is right.',['On its own, <code>throw</code> sends the same error on with its full history. We checked: the type stays the same.','<code>throw e;</code> looks more complete, but it resets the history, and you lose where it started.'],['Microsoft: throw','https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/statements/exception-handling-statements'],'A bare throw is right'))
-st('rust','Rust',EX+' We ran them.',
+st('rust','Rust',EX+' We ran them, except where the answer says it comes from the documentation.',
 q('bad','A warehouse','Work out what\'s left in stock','Both are u32, because stock can\'t be negative.','''
  fn left(stock: u32, ordered: u32) -> u32 {
 +    stock - ordered«
@@ -242,7 +242,7 @@ q('bad','A chat app','Show the first three letters as an avatar','Take a slice o
  fn avatar(name: &str) -> &str {
 +    &name[0..3]«
  }''','It crashes when Zoë signs up.',['The numbers count bytes, not letters. The ë takes two, so the cut lands in the middle of it and Rust panics.','We ran it with "Zoë!" and it did. Short names crash as well. Use <code>name.chars().take(3)</code>.'],['The Rust Book: Slicing strings','https://doc.rust-lang.org/book/ch08-02-strings.html#slicing-strings'],'Crashed on Zoë'))
-st('kotlin','Kotlin',EX+' We ran them, except the coroutine one, which comes from the Kotlin documentation.',
+st('kotlin','Kotlin',EX+' We ran them, except where the answer says it comes from the documentation.',
 q('bad','A photo gallery','Go through all the photos','From the first to the last.','''
 +for (i in 0..photos.size) {«
 +    show(photos[i])
@@ -280,7 +280,7 @@ q('fine','A shopping cart','Use val for the cart','It never gets replaced.','''
  fun add(item: Item) {
      cart.add(item)
  }''','val doesn\'t mean frozen.',['It means the name always points to the same list. The list itself can still change.','We ran it. If you really want it frozen, use <code>listOf</code>, not <code>val</code>.'],['Kotlin docs: Mutable and read-only collections','https://kotlinlang.org/docs/collections-overview.html'],'val lists can still grow'))
-st('swift','Swift',EX+' We ran them, except the label one, which comes from Apple\'s documentation.',
+st('swift','Swift',EX+' We ran them, except where the answer says it comes from the documentation.',
 q('bad','A calendar app','Show the date','Year, month, day.','''
  let f = DateFormatter()
 +f.dateFormat = "YYYY-MM-dd"«
@@ -317,7 +317,7 @@ q('bad','A weather app','Show the temperature when it arrives','Load it, then pu
      let t = parse(data)
 +    self.label.text = "\\(t)°"«
  }.resume()''','Sometimes it shows late, sometimes it crashes.',['The answer arrives on a background thread, and the screen may only be changed from the main one.','It often looks fine on your phone. Wrap it in <code>DispatchQueue.main.async</code>, or use <code>@MainActor</code>.'],['Apple: Main Thread Checker','https://developer.apple.com/documentation/xcode/diagnosing-memory-thread-and-crash-issues-early'],'Changed the screen from the wrong thread'))
-st('flutter','Flutter',EX+' We ran them.',
+st('flutter','Flutter',EX+' We ran them, except where the answer says it comes from the documentation.',
 q('bad','A profile page','Show the name when it\'s loaded','Fetch it, then update the screen.','''
  Future<void> load() async {
      final name = await api.fetchName();
@@ -445,6 +445,12 @@ q('fine','A calendar','Remove all the break lines','','''
 ]
 for r in S['java']['rounds']:
     if not r['why']:r['why']='No description was given.'
+import os
+T=os.path.dirname(os.path.abspath(__file__))
+for f in('more1.py','more2.py'):exec(open(os.path.join(T,f)).read())
+for v in S.values():
+    for r in v['rounds']:
+        if not r['why']:r['why']='No description was given.'
 # classics out of the first version
 h=open('tools/index_v1.html').read();i=h.index('const ROUNDS=');j=h.index('];\nconst $=');cl=h[i+len('const ROUNDS='):j+1]
 open('/tmp/classics.js','w').write('module.exports='+cl)
@@ -454,7 +460,10 @@ S={'classics':dict(id='classics',name='Famous ones',intro='True stories. Real co
 for k,v in S.items():
     for r in v['rounds']:   # a lasting id: answers are stored under it, so never change one after launch
         t=re.sub(r'[^a-z0-9]+','-',r['title'].lower()).strip('-');r2=dict(id=k+'/'+t[:48].strip('-'),**r);r.clear();r.update(r2)
-    ids=[r['id'] for r in v['rounds']];assert len(set(ids))==len(ids)
+    n={}
+    for r in v['rounds']:
+        i=r['id'];n[i]=n.get(i,0)+1
+        if n[i]>1:r['id']=i+'-'+str(n[i])
     b=sum(r['kind']=='bad' for r in v['rounds']);assert len(v['rounds'])>=5 and b>=3 and len(v['rounds'])-b>=2,(k,b)
     out='add('+re.sub(r'\[\n\s+("[+\- ]"),\n\s+("(?:[^"\\]|\\.)*")(?:,\n\s+("x\d?"))?\n\s+\]',lambda m:'['+', '.join(x for x in m.groups() if x)+']',json.dumps(v,indent=1,ensure_ascii=False))+');\n'
     open(f'sets/{k}.js','w').write(out)

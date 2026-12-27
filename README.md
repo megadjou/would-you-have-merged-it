@@ -1,6 +1,6 @@
 # Would you have merged it?
 
-A game for programmers. Pick your language, look at a code change, and stamp it **Approved** or **Rejected**. Then find out what it would have done.
+A game for programmers. There are 205 questions. Pick your language, look at a code change, and stamp it **Approved** or **Rejected**. Then find out what it would have done.
 
 Some are disasters. Some only look like one.
 
@@ -29,6 +29,10 @@ Never change the `id` of a question that's already there. Answers are counted un
 
 ## What it stores
 
-Your answer to each question, under a random number made in your browser. No name, no email. The database setup is in `db/`.
+Your answer to each question, under a random number made in your browser. No name, no email.
+
+If you choose to sign in with Google, also your best scores, and your name and email so it knows it's you. Nobody else sees them, and one button deletes everything. The two are never linked.
+
+The database setup is in `db/`.
 
 MIT licence.

@@ -81,6 +81,7 @@ h2{font-size:clamp(23px,4.4vw,33px);font-weight:800;font-stretch:90%;line-height
 .tell a{color:#fff;text-underline-offset:3px}
 .next{margin-top:22px;min-height:52px;padding:0 26px;background:#ffd23f;color:var(--ink);border:0;font-weight:800;font-size:19px}
 .next:hover{background:#ffe07a}
+#account{margin-top:22px;max-width:62ch}#account .small{font-size:15px;margin-top:8px}#account .plain{margin-top:0}
 .next{margin-right:10px}.plain{background:none;color:#fff;box-shadow:inset 0 0 0 2px #fff;}.plain:hover{background:var(--deep)}
 .score{font-size:clamp(96px,26vw,190px);font-weight:800;font-stretch:80%;line-height:.86;margin:20px 0 12px;letter-spacing:-.03em}
 .list{list-style:none;margin:22px 0 0;padding:0;border-top:2px solid #fff;max-width:720px}
@@ -117,8 +118,8 @@ const sheet=(r,play)=>`<section class="paper ${play?'play':''}" id="paper"><p cl
 function home(){
  if(location.hash)try{history.replaceState(null,'',location.pathname+location.search)}catch{}
  set=null;ROUNDS=[];res=[];at=0;$('dots').innerHTML='';$('about').textContent='The famous ones really happened. The rest are examples of real traps. We ran the code, or checked the official documentation where it says so.';
- const n=s=>best[s]!=null?`Your best: ${best[s]}/5`:'Not played yet';
- game.innerHTML=`<h2 class="lead">Pick your language.</h2><p>Five changes each. Some are disasters. Some only look like one.</p><ul class="pick">${SETS.map(s=>`<li><button data-s="${s.id}">${s.name}<small>${s.rounds.length>5?s.rounds.length+' changes. ':''}${n(s.id)}</small></button></li>`).join('')}<li><button class="mix" data-s="mix">A bit of everything<small>${n('mix')}</small></button></li></ul>`;
+ const n=(s,c)=>[c>5?c+' changes':'',best[s]!=null?`Best ${best[s]}/5`:c>5?'':'Not played yet'].filter(Boolean).join('. ');
+ game.innerHTML=`<h2 class="lead">Pick your language.</h2><p>Five changes each. Some are disasters. Some only look like one.</p><ul class="pick">${SETS.map(s=>`<li><button data-s="${s.id}">${s.name}<small>${n(s.id,s.rounds.length)}</small></button></li>`).join('')}<li><button class="mix" data-s="mix">A bit of everything<small>${n('mix')}</small></button></li></ul><div id="account"></div>`;account();
  game.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>open_(b.dataset.s));scrollTo(0,0);
 }
 // Five at random: always a mix of both kinds, and ones you haven't seen come first.
@@ -137,7 +138,7 @@ function open_(id,keep){
  const mix=id==='mix',s=SETS.find(x=>x.id===id);if(!mix&&!s)return home();
  set=mix?{id,name:'A bit of everything',intro:'Famous stories and everyday traps, mixed.'}:s;
  const all=mix?SETS.flatMap(x=>x.rounds.map((r,i)=>({...r,lang:x.name,key:r.id}))):s.rounds.map((r,i)=>({...r,key:r.id}));
- ROUNDS=keep?keep.map(k=>all.find(r=>r.key===k)).filter(Boolean):[];if(ROUNDS.length!==5)ROUNDS=deal(all);
+ note='';ROUNDS=keep?keep.map(k=>all.find(r=>r.key===k)).filter(Boolean):[];if(ROUNDS.length!==5)ROUNDS=deal(all);
  $('about').textContent=set.intro;at=0;res=[];try{history.replaceState(null,'','#'+id)}catch{}
  if(!keep)show();
 }
@@ -148,7 +149,7 @@ function show(){
  $('back').onclick=home;$('yes').onclick=()=>stamp(true);$('no').onclick=()=>stamp(false);scrollTo(0,0);
 }
 // Counts how people answered. The key is a public one: it can only call answer(), nothing else.
-const API='https://lzbglorpmxczuashekrx.supabase.co/rest/v1/rpc/answer',KEY='sb_publishable_9PfzpYJyaJLWr2W9jLlRrg_eoKOH2B4';
+const BASE='https://lzbglorpmxczuashekrx.supabase.co',API=BASE+'/rest/v1/rpc/answer',KEY='sb_publishable_9PfzpYJyaJLWr2W9jLlRrg_eoKOH2B4';
 const online=/(^|\.)github\.io$|^localhost$/.test(location.hostname);
 const player=(()=>{try{let p=localStorage.getItem('merged-player');if(!p){p=crypto.randomUUID();localStorage.setItem('merged-player',p)}return p}catch{return null}})();
 async function crowd(id,yes){
@@ -161,6 +162,53 @@ async function crowd(id,yes){
   const same=Math.round(100*(yes?d.approved:d.total-d.approved)/d.total),did=yes?'approved':'rejected';
   return same>=50?`${same}% of players ${did} it too.`:`Only ${same}% of players ${did} it.`;
  }catch{return''}
+}
+// Optional sign-in with Google, only to keep your best scores. The game never needs it.
+const store=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k));v===null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch{return null}};
+let me=online?store('merged-me'):null,google=false,note='';
+const post=(path,body,token)=>fetch(BASE+path,{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json',...(token&&{Authorization:'Bearer '+token})},body:JSON.stringify(body||{})});
+const keep=t=>{me={token:t.access_token,refresh:t.refresh_token,until:Date.now()+(t.expires_in-60)*1000,name:(t.user?.user_metadata?.full_name||'').split(' ')[0]||me?.name||''};store('merged-me',me)};
+const forget=()=>{me=null;store('merged-me',null)};
+async function token(){
+ if(!me)return null;if(Date.now()<me.until)return me.token;
+ const a=await post('/auth/v1/token?grant_type=refresh_token',{refresh_token:me.refresh});
+ if(!a.ok){if(a.status<500)forget();return null}
+ keep(await a.json());return me.token;
+}
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
+async function signIn(){
+ const v=b64(crypto.getRandomValues(new Uint8Array(48)));store('merged-verifier',v);
+ const c=b64(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v)));
+ location.href=BASE+'/auth/v1/authorize?'+new URLSearchParams({provider:'google',redirect_to:location.origin+location.pathname,code_challenge:c,code_challenge_method:'s256'});
+}
+async function save(id,n,played){try{const t=await token();if(t)await post('/rest/v1/rpc/save_score',{p_set:id,p_score:n,p_played:played},t)}catch{}}
+async function sync(){
+ const t=await token();if(!t)return;
+ for(const id in best)await save(id,best[id],false);
+ const a=await fetch(BASE+'/rest/v1/scores?select=set_id,best',{headers:{apikey:KEY,Authorization:'Bearer '+t}});if(!a.ok)return;
+ for(const x of await a.json())if(!(best[x.set_id]>=x.best))best[x.set_id]=x.best;
+ store('merged-best',best);
+}
+async function connect(){
+ if(!online)return;
+ try{
+  const u=new URL(location.href),code=u.searchParams.get('code'),bad=u.searchParams.get('error_description');
+  if(code||bad)history.replaceState(null,'',u.pathname);
+  if(code){const a=await post('/auth/v1/token?grant_type=pkce',{auth_code:code,code_verifier:store('merged-verifier')||''});store('merged-verifier',null);if(a.ok)keep(await a.json());else note='Sign-in didn\'t work. Please try again.'}
+  else if(bad)note='Sign-in didn\'t work. Please try again.';
+  if(me)await sync();
+  else{const a=await fetch(BASE+'/auth/v1/settings',{headers:{apikey:KEY}});google=a.ok&&!!(await a.json()).external?.google}
+ }catch{}
+ if(!set)home();else account();
+}
+function account(){
+ const b=$('account');if(!b)return;
+ b.innerHTML=me?'<p><b id="hi"></b> <button class="snd" id="out">Sign out</button> <button class="snd" id="del">Delete my account</button></p>':google?'<button class="next plain" id="in">Save my scores with Google</button><p class="small">Optional. We store your best scores, and your name and email so we know it\'s you. Nobody else sees them.</p>':'';
+ if(note)b.insertAdjacentHTML('afterbegin',`<p>${note}</p>`);
+ if(me){$('hi').textContent=(me.name?me.name+', your':'Your')+' scores are saved.';
+  $('out').onclick=async()=>{const t=me.token;forget();google=true;try{await post('/auth/v1/logout',{},t)}catch{}account()};
+  $('del').onclick=e=>{const b=e.target;if(b.dataset.sure){(async()=>{try{const t=await token(),a=await post('/rest/v1/rpc/delete_me',{},t);if(!a.ok)throw 0;forget();google=true;note='Your account and saved scores are gone.'}catch{note='That didn\'t work. Please try again.'}account();note=''})()}else{b.dataset.sure=1;b.textContent='Really delete it? Click again.'}}}
+ else if($('in'))$('in').onclick=signIn;
 }
 function stamp(yes){
  if(busy)return;busy=true;const r=ROUNDS[at],secs=Math.max(1,Math.round((Date.now()-since)/1000));
@@ -194,13 +242,13 @@ function end(){
  if(!(best[set.id]>=n)){best[set.id]=n;try{localStorage.setItem('merged-best',JSON.stringify(best))}catch{}}
  const link=/github\.io$/.test(location.hostname)?'\n'+location.origin+location.pathname+'#'+set.id:'';
  const text=`Would you have merged it? ${set.name}: ${n}/5\n${res.map(r=>r.exact?'🎯':r.ok?'✅':r.yes?'💥':'🗑️').join('')}\n${line}${link}`;
- game.innerHTML=`<section class="tell" style="margin-top:0"><p class="which">${set.name}</p><p class="score">${n}/5</p><h3>${TITLES[n]}</h3><p class="you">${line.replace('I\'d','You\'d')}${x?` You found the exact line ${x} time${x>1?'s':''}.`:''}</p><button class="next" id="copy">Copy my result</button><button class="next plain" id="more">${set.id==='mix'||ALL(set.id)>5?'Five more':'Play again'}</button><button class="next plain" id="again">Pick another language</button><ul class="list">${ROUNDS.map((r,i)=>`<li><span>${r.short}</span><b>${res[i].yes?'You approved':'You rejected'} ${res[i].ok?'✓':'✕'}</b></li>`).join('')}</ul></section>`;
+ game.innerHTML=`<section class="tell" style="margin-top:0"><p class="which">${set.name}</p><p class="score">${n}/5</p><h3>${TITLES[n]}</h3><p class="you">${line.replace('I\'d','You\'d')}${x?` You found the exact line ${x} time${x>1?'s':''}.`:''}</p><button class="next" id="copy">Copy my result</button><button class="next plain" id="more">${set.id==='mix'||ALL(set.id)>5?'Five more':'Play again'}</button><button class="next plain" id="again">Pick another language</button><ul class="list">${ROUNDS.map((r,i)=>`<li><span>${r.short}</span><b>${res[i].yes?'You approved':'You rejected'} ${res[i].ok?'✓':'✕'}</b></li>`).join('')}</ul><div id="account"></div></section>`;save(set.id,n,true);account();
  $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(text);$('copy').textContent='Copied'}catch{$('copy').outerHTML=`<pre style="white-space:pre-wrap">${text}</pre>`}};
  $('again').onclick=home;$('more').onclick=()=>open_(set.id);scrollTo(0,0);
 }
 $('snd').onclick=()=>{sound=!sound;$('snd').textContent=sound?'Turn sound off':'Turn sound on'};
 addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key.toLowerCase();if(k==='a')$('yes')?.click();if(k==='r')$('no')?.click();if(k==='n')$('next')?.click()});
-$('count').hidden=!online;
+$('count').hidden=!online;connect();
 const start=d=>{if(d?.set&&d.keys){open_(d.set,d.keys);if(set){res=d.res||[];at=Math.min(d.at||0,5);return at<5?show():end()}}
  const h=location.hash.slice(1);h==='mix'||SETS.some(s=>s.id===h)?open_(h):home()};
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(h!==(set?.id||''))SETS.some(s=>s.id===h)||h==='mix'?open_(h):home()});
